@@ -1,0 +1,6 @@
+[submodule "modules/isaac-water"]
+	path = modules/isaac-water
+	url = git@github.com:dsor-isr/Isaac-Water.git
+[submodule "modules/farol-isaac-cli"]
+	path = modules/farol-isaac-cli
+	url = git@github.com:dsor-isr/Farol-Isaac-CLI.git
