@@ -4,3 +4,6 @@
 [submodule "modules/farol-isaac-cli"]
 	path = modules/farol-isaac-cli
 	url = git@github.com:dsor-isr/Farol-Isaac-CLI.git
+[submodule "modules/isaac-vessel-medusa"]
+	path = modules/isaac-vessel-medusa
+	url = git@github.com:dsor-isr/Isaac-Vessel-Medusa.git
