@@ -7,3 +7,6 @@
 [submodule "modules/isaac-vessel-medusa"]
 	path = modules/isaac-vessel-medusa
 	url = git@github.com:dsor-isr/Isaac-Vessel-Medusa.git
+[submodule "modules/isaac-worlds-sample"]
+	path = modules/isaac-worlds-sample
+	url = git@github.com:dsor-isr/Isaac-Worlds-Sample.git
