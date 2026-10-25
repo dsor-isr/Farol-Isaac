@@ -10,3 +10,7 @@
 [submodule "modules/isaac-worlds-sample"]
 	path = modules/isaac-worlds-sample
 	url = git@github.com:dsor-isr/Isaac-Worlds-Sample.git
+[submodule "modules/farol2"]
+	path = modules/farol2
+	url = git@github.com:dsor-isr/farol2.git
+	branch = dev

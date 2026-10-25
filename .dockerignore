@@ -1,0 +1,8 @@
+**/.git
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+docs/
+# Only farol2's message definitions are built into the image.
+modules/farol2/
+!modules/farol2/farol2_interfaces/

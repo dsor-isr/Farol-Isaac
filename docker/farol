@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Entry point of the farol image: runs the farol CLI with Isaac Sim's Python.
+#
+# Works under Docker and under Apptainer, where the image is read-only and runs
+# as the calling (non-root) user with the host $HOME, so everything Kit writes
+# goes to $FAROL_DATA_DIR instead of the Isaac Sim install.
+set -euo pipefail
+
+ISAAC_SIM_ROOT="${ISAAC_SIM_ROOT:-/isaac-sim}"
+FAROL_ROOT="${FAROL_ROOT:-/opt/farol}"
+FAROL_DATA_DIR="${FAROL_DATA_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/farol-isaac}"
+mkdir -p "${FAROL_DATA_DIR}"
+
+# Bundled extensions, plus a writable portable root for Kit's data, cache and logs.
+export FAROL_KIT_ARGS="$(printf '%q ' \
+    --ext-folder "${FAROL_ROOT}/extensions" \
+    --portable-root "${FAROL_DATA_DIR}")${FAROL_KIT_ARGS:-}"
+
+# Isaac Sim's bundled rclpy reads these when the Kit process starts. Set here
+# rather than with ENV so a ROS setup sourced on the host cannot leak in.
+export ROS_DISTRO="jazzy"
+export RMW_IMPLEMENTATION="rmw_fastrtps_cpp"
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+${LD_LIBRARY_PATH}:}${ISAAC_SIM_ROOT}/exts/isaacsim.ros2.core/jazzy/lib"
+
+# farol2_interfaces overlay, appended after the bundled Jazzy libraries so
+# they take precedence. Never source its setup scripts: they chain to a
+# system ROS install that is not in the image. lib/ros_bridge.py also adds
+# its Python packages to sys.path, as Kit may ignore PYTHONPATH.
+export FAROL_ROS_OVERLAY="${FAROL_ROS_OVERLAY:-${FAROL_ROOT}/ros_overlay}"
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${FAROL_ROS_OVERLAY}/lib"
+export PYTHONPATH="${PYTHONPATH:+${PYTHONPATH}:}${FAROL_ROS_OVERLAY}/lib/python3.12/site-packages"
+export AMENT_PREFIX_PATH="${FAROL_ROS_OVERLAY}${AMENT_PREFIX_PATH:+:${AMENT_PREFIX_PATH}}"
+
+exec "${ISAAC_SIM_ROOT}/python.sh" -c 'from cli import main; main(prog_name="farol")' "$@"

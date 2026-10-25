@@ -1,0 +1,8 @@
+{
+        "world": "dsor.worlds.sample.contained_calm",
+        "vehicles": [
+                {
+                        "vessel": "dsor.vessels.medusa_yellow"
+                }
+        ]
+}
