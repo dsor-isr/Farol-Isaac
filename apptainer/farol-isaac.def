@@ -1,0 +1,70 @@
+# Apptainer definition of the farol-isaac image: the same content as docker/Dockerfile, but it
+# builds WITHOUT Docker, as an ordinary user, e.g. inside a SLURM job:
+#   cd Farol-Isaac && git submodule update --init --recursive
+#   sbatch slurm/build-sif.sbatch
+# Build from the repository root, because %files paths are relative to it.
+#
+# Not run on the cluster yet. If you change docker/Dockerfile, change this file too.
+# nvcr.io may need a login first:
+#   apptainer registry login --username '$oauthtoken' docker://nvcr.io     (password: an NGC API key)
+
+# Stage 1: farol2's custom messages (farol2_interfaces), built against ROS 2 Jazzy on
+# Ubuntu 24.04 / Python 3.12, the ABI of the Jazzy libraries bundled with Isaac Sim.
+Bootstrap: docker
+From: ros:jazzy-ros-base
+Stage: ros_overlay
+
+%files
+    modules/farol2/farol2_interfaces /ws/src/farol2_interfaces
+
+%post
+    . /opt/ros/jazzy/setup.sh
+    cd /ws
+    colcon build --merge-install --packages-select farol2_interfaces --cmake-args -DBUILD_TESTING=OFF
+
+
+# Stage 2: Isaac Sim plus the farol CLI and the dsor extensions.
+Bootstrap: docker
+From: nvcr.io/nvidia/isaac-sim:6.2.0
+Stage: final
+
+%files from ros_overlay
+    /ws/install /opt/farol/ros_overlay
+
+%files
+    modules /opt/farol/modules
+    docker/farol /opt/farol/bin/farol
+
+%post
+    export ISAAC_SIM_ROOT=/isaac-sim FAROL_ROOT=/opt/farol ACCEPT_EULA=Y PRIVACY_CONSENT=Y
+
+    # World-readable, as Apptainer runs as the calling user.
+    chmod 755 "${ISAAC_SIM_ROOT}"
+    chmod -R a+rX "${FAROL_ROOT}"
+    chmod 755 "${FAROL_ROOT}/bin/farol"
+
+    # Install the CLI into Isaac Sim's own Python. --no-deps skips the isaacsim, usd-core and
+    # numpy wheels: the base image ships Isaac Sim, pxr and numpy, and usd-core would shadow
+    # Kit's pxr.
+    "${ISAAC_SIM_ROOT}/python.sh" -m pip install --no-cache-dir "click>=8.1"
+    "${ISAAC_SIM_ROOT}/python.sh" -m pip install --no-cache-dir --no-deps -e "${FAROL_ROOT}/modules/farol-isaac-cli"
+
+    # Gather every extension into one folder, passed to Kit by bin/farol.
+    mkdir -p "${FAROL_ROOT}/extensions"
+    for ext in "${FAROL_ROOT}"/modules/*/exts/*/ "${FAROL_ROOT}"/modules/*/source/exts/*/; do
+        [ -d "${ext}" ] || continue
+        ln -sfn "${ext%/}" "${FAROL_ROOT}/extensions/$(basename "${ext}")"
+    done
+
+%environment
+    export ISAAC_SIM_ROOT=/isaac-sim
+    export FAROL_ROOT=/opt/farol
+    export ACCEPT_EULA=Y
+    export PRIVACY_CONSENT=Y
+    export PATH=/opt/farol/bin:$PATH
+
+%runscript
+    exec /opt/farol/bin/farol "$@"
+
+%labels
+    Description Farol Isaac simulator (farol CLI + dsor extensions on Isaac Sim 6.2.0)

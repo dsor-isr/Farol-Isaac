@@ -2,7 +2,7 @@
 
 Topic names assume the first Medusa, `/medusa_yellow0`. Full list: [ROS 2 interface](../Architecture/02-ROS2-Interface.md). The simulator publishes with ROS 2 Jazzy and `rmw_fastrtps_cpp`, so use Jazzy on the consuming side too.
 
-> On the HPC cluster do this from a shell on the node that runs your job, see [section 4 of the HPC guide](05-DSOR-HPC-SLURM.md#4-use-the-ros-2-topics-from-a-job).
+> On the HPC cluster ROS 2 is not installed. Install it on your `/scratch` and prefix commands with `slurm/ros2.sh`, see [section 4 of the HPC guide](05-DSOR-HPC-SLURM.md#4-ros-2-on-the-cluster).
 
 ## Install farol2_interfaces on the consumer side
 

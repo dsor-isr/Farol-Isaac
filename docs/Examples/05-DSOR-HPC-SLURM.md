@@ -37,28 +37,33 @@ flowchart LR
 
 The Farol scripts already match this layout: `/scratch/$USER/farol-isaac/` holds the SIF, Kit caches and shader caches, and the streaming ports are derived from your UID so users on one node do not collide.
 
-## 1. Get the SIF onto the cluster
+## 1. Build the image on the cluster (no Docker needed)
 
-The image is defined by a Dockerfile, and Docker is not usable from SLURM jobs. Build it once on any machine with Docker (a workstation is fine, no GPU needed), then convert it on a compute node with a SLURM job:
-
-```bash
-# on a machine with Docker
-git clone --recurse-submodules git@github.com:dsor-isr/Farol-Isaac.git
-cd Farol-Isaac
-docker build -f docker/Dockerfile -t farol-isaac .
-docker save farol-isaac:latest -o farol-isaac.tar
-scp farol-isaac.tar <you>@hpc01.isr.tecnico.ulisboa.pt:~/
-```
+Docker is not available on the cluster, but Apptainer is, and [`apptainer/farol-isaac.def`](../../apptainer/farol-isaac.def) is the same recipe as the Dockerfile written as an Apptainer definition file. It builds as a normal user inside a SLURM job:
 
 ```bash
 # on hpc01
 git clone --recurse-submodules git@github.com:dsor-isr/Farol-Isaac.git ~/Farol-Isaac
 cd ~/Farol-Isaac
-sbatch slurm/build-sif-from-archive.sbatch ~/farol-isaac.tar     # writes /storage/anubis-nas/dsor/farol-isaac.sif
-rm ~/farol-isaac.tar                                              # the archive is large, keep your home quota free
+apptainer registry login --username '$oauthtoken' docker://nvcr.io    # once; password is an NGC API key
+sbatch --nodelist=hpc02 slurm/build-sif.sbatch                       # run it from the repo root
+tail -f farol-build-sif-hpc02-<jobid>.out
 ```
 
-The build job follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch): it works on the node's `/scratch` and cleans up after itself. Use `NAS_SIF=<path>` to write somewhere else (for example `/storage/shared` if the admins agree to host it for everyone).
+The job builds on the node's `/scratch` (about four times the image size is needed while it runs), leaves `/scratch/$USER/farol-isaac/farol-isaac.sif` there, and publishes a copy to `/storage/anubis-nas/dsor/farol-isaac.sif`, which the run scripts copy to whichever node they land on. Use `NAS_SIF=` (empty) to skip publishing or another path to publish elsewhere (for example `/storage/shared` if the admins agree to host it for everyone). It follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch) and the [From a Dockerfile](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/09-apptainer.md#from-a-dockerfile) advice.
+
+> **Unverified.** The definition file has not been built yet. It needs the NGC login above to pull `nvcr.io/nvidia/isaac-sim`. If the pull is the obstacle, the cluster already keeps an Isaac Sim 6.1.0 image at `/storage/shared/containers/isaac-sim-6.1.0.sif`; you could change the `From:` of stage 2 to that with `Bootstrap: localimage`, but it was converted for a different Isaac Sim version and has not been tried. Keep `apptainer/farol-isaac.def` in step with `docker/Dockerfile`.
+
+### Other ways to get the image
+
+| You have | Do |
+| --- | --- |
+| Rootless Podman or Buildah on a workstation | `podman build -f docker/Dockerfile -t farol-isaac .` then `podman save --format docker-archive -o farol-isaac.tar farol-isaac`, and continue with the archive below. Podman reads the same Dockerfile |
+| Docker on a workstation | `docker build -f docker/Dockerfile -t farol-isaac . && docker save farol-isaac -o farol-isaac.tar` |
+| An archive | `scp farol-isaac.tar <you>@hpc01.isr.tecnico.ulisboa.pt:~/` then `sbatch slurm/build-sif-from-archive.sbatch ~/farol-isaac.tar` and delete the archive |
+| A registry | Push the image to `ghcr.io` and build the SIF from `docker://ghcr.io/dsor-isr/...` with the cluster's `build-sif.sbatch` |
+
+Apple Silicon and other ARM machines must build with `--platform linux/amd64`, the cluster is x86_64.
 
 Each run job copies the SIF from the group storage to its node's `/scratch` once and reuses it.
 
@@ -93,34 +98,52 @@ Stream port: 48121 (UDP)
 
 [`slurm/farol-stream.sbatch`](../../slurm/farol-stream.sbatch) advertises the node's private address (`ens3`, as the cluster's own Isaac Sim scripts do). Connect with the [Isaac Sim WebRTC Streaming Client](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/installation/download.html#isaac-sim-latest-release) from a laptop on the IST network or VPN. The ports are your own, derived from your UID. Stop with `scancel <jobid>` when done so the GPU is released.
 
-## 4. Use the ROS 2 topics from a job
+## 4. ROS 2 on the cluster
 
-*Unverified: whether ROS 2 is installed on the compute nodes, check with the cluster admins.* ROS 2 traffic stays on the node running the job. To look at topics, open a shell on that node while your job runs. The cluster lets you in while you have a job there:
+The compute nodes have **no ROS 2**, and you cannot install system packages. Install it locally on your own `/scratch` instead: [`slurm/ros2-setup.sh`](../../slurm/ros2-setup.sh) builds an Apptainer image of `ros:jazzy-ros-base` (the same approach as the cluster's own [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch)) and compiles `farol2_interfaces` inside it into `/scratch/$USER/farol_ws`. Nothing is installed outside `/scratch/$USER`.
+
+```mermaid
+flowchart LR
+    subgraph node["One GPU node, one job"]
+        sim["farol.sh launch<br/>(farol-isaac.sif)"]
+        ros["slurm/ros2.sh<br/>(ros-jazzy.sif + farol_ws)"]
+        sim <-->|"DDS over UDP, same ROS_DOMAIN_ID"| ros
+    end
+    scratch[("/scratch/$USER<br/>containers/ros-jazzy.sif<br/>farol_ws/")] --- ros
+```
+
+`/scratch` is local to each node, so the install must exist on the node where your job runs. Either do it ahead of time on a chosen node, or let the job do it (the demo script does):
 
 ```bash
-squeue -u "$USER" -h -o '%N'                  # which node?
+cd ~/Farol-Isaac && git submodule update --init --recursive      # farol2 is needed
+sbatch --nodelist=hpc02 slurm/setup-ros2.sbatch                  # one-off per node, a few minutes
+```
+
+### One job with the simulator and a ROS 2 client
+
+The simulator and anything that talks to it must run **in the same job**, because ROS 2 traffic stays on the node and GPUs are only reachable inside jobs. This demo drives the vessel forward for 30 s and records a bag, then copies it to `~/farol-bags/<jobid>/`:
+
+```bash
+sbatch slurm/farol-ros-demo.sbatch
+```
+
+[`slurm/farol-ros-demo.sbatch`](../../slurm/farol-ros-demo.sbatch) uses a per-job `ROS_DOMAIN_ID` so two of your jobs on one node do not mix topics. `farol.sh` runs with `--cleanenv`, so variables for the simulator are passed as `APPTAINERENV_<NAME>`.
+
+### Interactive commands in a running job
+
+Open a shell on the node while your job runs (the cluster lets you in then) and use the wrapper:
+
+```bash
+squeue -u "$USER" -h -o '%N'                                   # which node?
 ssh -J <you>@hpc01.isr.tecnico.ulisboa.pt <you>@<node>
-# on the node:
-source /opt/ros/jazzy/setup.bash              # only if ROS 2 is installed there; otherwise see below
-ros2 topic list
+cd ~/Farol-Isaac
+ROS_DOMAIN_ID=<the job's domain> slurm/ros2.sh ros2 topic list
+slurm/ros2.sh ros2 topic echo /medusa_yellow0/sim/position --once
 ```
 
-Nodes do not let you install system packages. If ROS 2 is not on the node, run the consumer inside a container, or run your farol2 stack in the same job script, after the simulator starts:
+The commands in [ROS 2 workflows](03-ROS2-Workflows.md) work the same way when prefixed with `slurm/ros2.sh`.
 
-```bash
-# in the sbatch script, instead of exec
-tools/farol.sh launch --headless "$SCENARIO" &
-SIM=$!
-sleep 90                                      # wait for warm-up
-# ... start your own ROS 2 client here (same node, same user) ...
-wait $SIM
-```
-
-Set a distinct `ROS_DOMAIN_ID` per user if several of you run on one node, in both the job and the client, otherwise your topics will mix. Note that `farol.sh` runs the container with `--cleanenv`, so the variable has to be passed through `APPTAINERENV_ROS_DOMAIN_ID`:
-
-```bash
-export APPTAINERENV_ROS_DOMAIN_ID=42
-```
+> **Unverified.** The ROS 2 install and the two-container DDS link have not been run on the cluster. The wrapper forces Fast DDS to UDP (`FASTDDS_BUILTIN_TRANSPORTS=UDPv4`) because two separate containers may not share Fast DDS shared memory. The image pull needs outbound access to Docker Hub from the compute node.
 
 ## 5. Many scenarios in parallel (job array)
 

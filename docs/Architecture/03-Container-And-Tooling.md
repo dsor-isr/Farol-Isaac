@@ -17,6 +17,8 @@ flowchart LR
     docker -->|"apptainer build<br/>docker-daemon://"| sif
 ```
 
+Without Docker, `apptainer/farol-isaac.def` is the same recipe as an Apptainer definition file, built by `slurm/build-sif.sbatch` (see the [HPC guide](../Examples/05-DSOR-HPC-SLURM.md#1-build-the-image-on-the-cluster-no-docker-needed)). Keep it in step with the Dockerfile.
+
 `tools/build_sif.sh` runs both steps, refuses to start if a submodule is empty, and keeps the previous SIF as `farol-isaac.sif.prev`.
 
 What the Dockerfile puts in the image:
