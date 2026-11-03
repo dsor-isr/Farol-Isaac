@@ -4,7 +4,7 @@
 #   sbatch slurm/build-sif.sbatch
 # Build from the repository root, because %files paths are relative to it.
 #
-# Not run on the cluster yet. If you change docker/Dockerfile, change this file too.
+# Built and run on the DSOR HPC (L40S, Isaac Sim 6.2.0). If you change docker/Dockerfile, change this file too.
 # The Isaac Sim base image is pulled from nvcr.io without a login. The build needs about 64 GB of
 # memory (mksquashfs is OOM-killed with less) and roughly four times the image size in /scratch.
 

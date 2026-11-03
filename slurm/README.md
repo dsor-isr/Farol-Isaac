@@ -1,6 +1,6 @@
 # SLURM job scripts
 
-Ready-to-submit scripts for the ISR HPC cluster, where the GPUs can only be used through SLURM. Full walkthrough: [docs/Examples/05-DSOR-HPC-SLURM.md](../docs/Examples/05-DSOR-HPC-SLURM.md).
+Ready-to-submit scripts for the ISR HPC cluster, where the GPUs can only be used through SLURM. Tested on the DSOR HPC (node `hpc-dsor`, L40S): `build-sif.sbatch`, `farol-headless`, `farol-stream`, `setup-ros2` / `ros2-setup.sh`, `farol-ros-demo`. Not tested yet: `build-sif-from-archive`, `farol-sweep`, `farol-dev`, and `ros2.sh` over SSH into a running job. Full walkthrough: [docs/Examples/05-DSOR-HPC-SLURM.md](../docs/Examples/05-DSOR-HPC-SLURM.md).
 
 | Script | Use |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 How to run Farol Isaac as a SLURM job on the ISR HPC cluster. The cluster facts below come from the [hpc-isr docs](https://github.com/hpc-isr/hpc-docs) as of November 2026; the cluster changes, so treat that repository as the authority and check it if something here no longer matches.
 
-> **Not yet tested on the cluster.** The scripts follow the cluster's own Isaac Sim examples ([user guide: Isaac Sim](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/08-isaac-sim.md), [example 7](https://github.com/hpc-isr/hpc-docs/tree/main/docs/slurm/examples/07-isaaclab-rl)) but have not been run there. Report anything that breaks.
+> **Tested on the DSOR HPC** (node `hpc-dsor`, NVIDIA L40S, Isaac Sim 6.2.0, 2026-11-03): the image build, `farol world list` and `vessel list`, a headless run, a streamed run, the ROS 2 install on `/scratch` and the simulator plus ROS 2 demo job. **Not tested yet:** the job array, the dev editor job, building from a `docker save` or `podman save` archive, and attaching to a running job over SSH. Scripts follow the cluster's own Isaac Sim examples ([user guide: Isaac Sim](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/08-isaac-sim.md), [example 7](https://github.com/hpc-isr/hpc-docs/tree/main/docs/slurm/examples/07-isaaclab-rl)). Report anything that breaks.
 
 ```mermaid
 flowchart LR
@@ -53,7 +53,7 @@ tail -f farol-build-sif-hpc02-<jobid>.out
 
 The job builds on the node's `/scratch` (the `warn rootless ... EPERM on setxattr` lines of a rootless build are hidden) (about four times the image size is needed while it runs), and 64 GB of memory: squashing the image into a SIF was killed by the out-of-memory killer with less (`mksquashfs` exit status 137), leaves `/scratch/$USER/farol-isaac/farol-isaac.sif` there, and publishes a copy to `/storage/anubis-nas/dsor/farol-isaac.sif`, which the run scripts copy to whichever node they land on. Use `NAS_SIF=` (empty) to skip publishing or another path to publish elsewhere (for example `/storage/shared` if the admins agree to host it for everyone). It follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch) and the [From a Dockerfile](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/09-apptainer.md#from-a-dockerfile) advice.
 
-> **Partly verified.** `apptainer pull docker://nvcr.io/nvidia/isaac-sim:6.2.0` works without a login on the cluster. The full definition file has not completed a build yet. Keep `apptainer/farol-isaac.def` in step with `docker/Dockerfile`.
+> **Tested.** The definition builds on the cluster with 64 GB of memory and 16 CPUs (32 GB was not enough: `mksquashfs` was OOM-killed), and the base image pulls without a login. Keep `apptainer/farol-isaac.def` in step with `docker/Dockerfile`.
 
 ### Other ways to get the image
 
@@ -144,7 +144,7 @@ slurm/ros2.sh ros2 topic echo /medusa_yellow0/sim/position --once
 
 The commands in [ROS 2 workflows](03-ROS2-Workflows.md) work the same way when prefixed with `slurm/ros2.sh`.
 
-> **Unverified.** The ROS 2 install and the two-container DDS link have not been run on the cluster. The wrapper forces Fast DDS to UDP (`FASTDDS_BUILTIN_TRANSPORTS=UDPv4`) because two separate containers may not share Fast DDS shared memory. The image pull needs outbound access to Docker Hub from the compute node.
+> **Tested** with `slurm/farol-ros-demo.sbatch`: the ROS 2 image and `farol2_interfaces` install on `/scratch`, the recorder in the ROS 2 container discovered the simulator's topics (so the two-container DDS link works with `FASTDDS_BUILTIN_TRANSPORTS=UDPv4`), and `ThrusterRPM` commands were published. Not checked: that the vessel moved as expected in the recorded bag, and the SSH attach below. The image pull needs outbound access to Docker Hub from the compute node.
 
 ## 5. Many scenarios in parallel (job array)
 
