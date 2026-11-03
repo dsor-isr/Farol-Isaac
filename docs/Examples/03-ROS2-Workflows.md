@@ -113,7 +113,7 @@ srun --nodelist=<node> -t 0:10:00 slurm/ros2.sh python3 slurm/bag-surge.py ~/far
 srun --nodelist=<node> -t 0:10:00 slurm/ros2.sh python3 slurm/bag-surge.py ~/farol-bags/<jobid>/bag --csv > surge.csv
 ```
 
-The first prints a table every 2 s; the second writes every sample so you can plot it on your own computer. Live, in a running job: `slurm/ros2.sh ros2 topic echo /medusa_yellow0/sim/body_velocity --field x`.
+On the DSOR HPC with both horizontal thrusters at 1500 RPM, surge rose from 0 to a steady 0.56 m/s in about 15 s. The first command prints a table every 2 s; the second writes every sample so you can plot it on your own computer. Live, in a running job: `slurm/ros2.sh ros2 topic echo /medusa_yellow0/sim/body_velocity --field x`.
 
 ## View the camera
 
