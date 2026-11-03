@@ -32,4 +32,6 @@ to launch a simulation using this scenario you would run the following command:
 farol launch "<path_to_scenario_file>"
 ```
 
+See the [scenario cookbook](../Examples/01-Scenarios.md) for more scenarios, and [`farol world list`](../Examples/01-Scenarios.md#check-a-scenario-before-a-long-run) to see the available worlds.
+
 > Remember that if you are running this command from outside the container you will need to use the `farol.sh` script in the tools directory instead of calling `farol` directly.

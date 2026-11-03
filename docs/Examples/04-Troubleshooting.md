@@ -1,0 +1,21 @@
+# Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `ERROR: /scratch is not mounted.` | The scripts require `/scratch` to be a mount point. On your own machine make it one (`sudo mount --bind /data/scratch /scratch`) or edit `SCRATCH_DIR` in `tools/common.sh` |
+| `Cannot read .../farol-isaac.sif (build it with tools/build_sif.sh)` | No image yet, or `FAROL_SIF` points elsewhere. See the [quickstart](00-Quickstart.md). On HPC, each node needs its own copy in `/scratch`: the scripts in `slurm/` do that |
+| `<module> is empty. Run: git submodule update --init --recursive` | Cloned without submodules |
+| `Extension '...' not found in the extension search path.` | Wrong name in the scenario. Run `farol world list` and `farol vessel list` |
+| `Extension '...' is not a world extension, its TOML needs a [farol] section` | The name is a vessel used as a world (or the reverse), or the extension lacks `[farol] type` |
+| `Required extension 'dsor.isaac_water' is not installed.` | The water module is not in the extension path. Use the image, or run `Isaac-Water/tools/symlink-extension.sh` |
+| Vessel sinks or falls through the water | Isaac-Water is not active or its Warp kernels did not compile. Run with `-v` and look for `dsor.isaac_water` errors |
+| No `allocation/rpm_command` effect, warning about `farol2_interfaces` | Overlay missing: check `FAROL_ROS_OVERLAY` and that the image built the overlay stage |
+| `Vessel ... got N RPM commands for M thrusters` | Array length must equal the thruster count (4 for the Medusa) |
+| `ros2 topic list` shows nothing | Different host or Docker without `--network host`; different `ROS_DOMAIN_ID`; `farol.sh` uses `--cleanenv`, pass variables as `APPTAINERENV_<NAME>` |
+| Black screen in the streaming client | Click *reload* in the *Connection* menu, restart the client, and check that the signal (TCP) and stream (UDP) ports are open. `FAROL_PUBLIC_IP` must be reachable from the laptop. Streaming needs `--livestream`, not only `--headless` |
+| `Failed to create NGX context` (DLSS) | The host has no `libnvidia-ngx.so.1`; `common.sh` warns about it |
+| `Failed to initialize NVML` / no GPU | You are outside a job on a SLURM cluster. Submit with `sbatch --gres=gpu:1` |
+| `Disk quota exceeded` | Kit caches fill the quota. Check `du -sh /scratch/$USER`; on HPC, `/scratch` is 100 GiB soft per node |
+| First start takes minutes | Shader and Warp kernel compilation. The caches in `$FAROL_DATA_DIR` make later starts faster |
+| Quiet terminal | Kit logs are hidden. Add `-v`: `tools/farol.sh -v launch ...` |
+| Stopped with Ctrl+C but processes linger | Check `nvidia-smi` for leftovers. On SLURM use `scancel` |
