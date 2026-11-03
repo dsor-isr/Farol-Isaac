@@ -19,7 +19,9 @@ mkdir -p "$APPTAINER_CACHEDIR" "$APPTAINER_TMPDIR" "$(dirname "$NAS_SIF")"
 trap 'rm -rf "$BUILD"' EXIT
 
 # "Creating SIF file..." can run for many minutes with no output on a large image.
-apptainer build "$BUILD/farol-isaac.sif" "docker-archive://$(realpath "$TAR")"
+# Hide the harmless "warn rootless ... EPERM on setxattr" lines of a rootless build.
+apptainer build "$BUILD/farol-isaac.sif" "docker-archive://$(realpath "$TAR")" \
+    2> >(grep -v "(usually) harmless EPERM on setxattr" >&2)
 if [ -e "$NAS_SIF" ]; then mv "$NAS_SIF" "$NAS_SIF.prev"; fi
 rsync -a "$BUILD/farol-isaac.sif" "$NAS_SIF.part" && mv "$NAS_SIF.part" "$NAS_SIF"
 ls -lh "$NAS_SIF"

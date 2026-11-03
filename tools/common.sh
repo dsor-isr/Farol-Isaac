@@ -13,6 +13,7 @@ SIF="${FAROL_SIF:-$SCRATCH_DIR/farol-isaac.sif}"
 PUBLIC_IP="${FAROL_PUBLIC_IP:-100.68.8.71}"
 DATA_DIR="$SCRATCH_DIR/data"
 PYCACHE_DIR="$SCRATCH_DIR/pycache"
+OPTIX_CACHE_DIR="$SCRATCH_DIR/optix-cache"
 
 # One port pair per user, so several users can stream from the same server.
 compute_ports() {
@@ -34,7 +35,7 @@ require_scratch() {
         exit 1
     }
     umask 077
-    mkdir -p "$SCRATCH_DIR" "$DATA_DIR" "$PYCACHE_DIR"
+    mkdir -p "$SCRATCH_DIR" "$DATA_DIR" "$PYCACHE_DIR" "$OPTIX_CACHE_DIR"
 }
 
 require_sif() {
@@ -93,6 +94,8 @@ prepare_container_env() {
         # The image is read-only and ships no .pyc files, so without this
         # Python recompiles every Kit module on every startup.
         --env "PYTHONPYCACHEPREFIX=$PYCACHE_DIR"
+        # OptiX otherwise opens its cache in /var/tmp, which can fail on shared nodes.
+        --env "OPTIX_CACHE_PATH=$OPTIX_CACHE_DIR"
     )
     if [[ ${CUDA_VISIBLE_DEVICES+x} ]]; then
         container_env+=(--env "CUDA_VISIBLE_DEVICES=$CUDA_VISIBLE_DEVICES")

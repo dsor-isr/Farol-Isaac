@@ -25,7 +25,8 @@ mkdir -p "$(dirname "$SIF")" "$APPTAINER_CACHEDIR" "$APPTAINER_TMPDIR"
 trap 'rm -rf "$BUILD" "$SIF.part"' EXIT
 
 # "Creating SIF file..." can run for many minutes with no output on a large image.
-apptainer build "$SIF.part" apptainer/farol-isaac.def
+# The "warn rootless ... EPERM on setxattr" lines are harmless in a rootless build: hide them.
+apptainer build "$SIF.part" apptainer/farol-isaac.def 2> >(grep -v "(usually) harmless EPERM on setxattr" >&2)
 [ -f "$SIF" ] && mv "$SIF" "$SIF.prev"
 mv "$SIF.part" "$SIF"
 ls -lh "$SIF"

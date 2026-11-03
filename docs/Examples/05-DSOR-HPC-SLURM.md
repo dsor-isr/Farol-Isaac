@@ -37,6 +37,8 @@ flowchart LR
 
 The Farol scripts already match this layout: `/scratch/$USER/farol-isaac/` holds the SIF, Kit caches and shader caches, and the streaming ports are derived from your UID so users on one node do not collide.
 
+> `--nodelist` takes any node: `hpc02`, `hpc03` or your group's node (for DSOR, `hpc-dsor`). The examples use `hpc02`.
+
 ## 1. Build the image on the cluster (no Docker needed)
 
 Docker is not available on the cluster, but Apptainer is, and [`apptainer/farol-isaac.def`](../../apptainer/farol-isaac.def) is the same recipe as the Dockerfile written as an Apptainer definition file. It builds as a normal user inside a SLURM job:
@@ -49,7 +51,7 @@ sbatch --nodelist=hpc02 slurm/build-sif.sbatch                       # run it fr
 tail -f farol-build-sif-hpc02-<jobid>.out
 ```
 
-The job builds on the node's `/scratch` (about four times the image size is needed while it runs), and 64 GB of memory: squashing the image into a SIF was killed by the out-of-memory killer with less (`mksquashfs` exit status 137), leaves `/scratch/$USER/farol-isaac/farol-isaac.sif` there, and publishes a copy to `/storage/anubis-nas/dsor/farol-isaac.sif`, which the run scripts copy to whichever node they land on. Use `NAS_SIF=` (empty) to skip publishing or another path to publish elsewhere (for example `/storage/shared` if the admins agree to host it for everyone). It follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch) and the [From a Dockerfile](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/09-apptainer.md#from-a-dockerfile) advice.
+The job builds on the node's `/scratch` (the `warn rootless ... EPERM on setxattr` lines of a rootless build are hidden) (about four times the image size is needed while it runs), and 64 GB of memory: squashing the image into a SIF was killed by the out-of-memory killer with less (`mksquashfs` exit status 137), leaves `/scratch/$USER/farol-isaac/farol-isaac.sif` there, and publishes a copy to `/storage/anubis-nas/dsor/farol-isaac.sif`, which the run scripts copy to whichever node they land on. Use `NAS_SIF=` (empty) to skip publishing or another path to publish elsewhere (for example `/storage/shared` if the admins agree to host it for everyone). It follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch) and the [From a Dockerfile](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/09-apptainer.md#from-a-dockerfile) advice.
 
 > **Partly verified.** `apptainer pull docker://nvcr.io/nvidia/isaac-sim:6.2.0` works without a login on the cluster. The full definition file has not completed a build yet. Keep `apptainer/farol-isaac.def` in step with `docker/Dockerfile`.
 

@@ -19,3 +19,18 @@
 | First start takes minutes | Shader and Warp kernel compilation. The caches in `$FAROL_DATA_DIR` make later starts faster |
 | Quiet terminal | Kit logs are hidden. Add `-v`: `tools/farol.sh -v launch ...` |
 | Stopped with Ctrl+C but processes linger | Check `nvidia-smi` for leftovers. On SLURM use `scancel` |
+
+## Messages seen in a healthy start
+
+| Message | Meaning |
+| --- | --- |
+| `warn rootless{...} ignoring (usually) harmless EPERM on setxattr` | Rootless image build. Harmless, the `slurm/build-sif*.sbatch` scripts hide it |
+| `File already exists in database: grpc/health/v1/health.proto`, `Possible version incompatibility ... carb::ujitso::IFactory` | Isaac Sim start-up noise |
+| `[Optix] [DISKCACHE] Could not open database file: /var/tmp/OptixCache_<user>/...` | OptiX could not open its cache in `/var/tmp`. `tools/common.sh` now sets `OPTIX_CACHE_PATH` to `/scratch/$USER/farol-isaac/optix-cache`, pull the latest scripts |
+
+## Messages under investigation
+
+Seen on the first run on the cluster (L40S, Isaac Sim 6.2.0). The simulator kept running, but the causes are not understood yet:
+
+- `PhysX error: PxRigidBody::getLinearVelocity() not allowed while simulation is running` (and `getAngularVelocity`, `Concurrent API write call ...`) about 10 s after start. The vessel bridge reads the rigid body velocities every step (`lib/ros_bridge.py`), so this is where to look first.
+- `LidarCore::updateParams() -- invalid parameters ... maxFireTime 99000000 is greater than patternFiringRateHz converted to nanoseconds 27777` for the Medusa's solid-state lidar. Probably the lidar prim's parameters in the vessel USD.
