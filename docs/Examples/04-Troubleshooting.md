@@ -28,9 +28,9 @@
 | `File already exists in database: grpc/health/v1/health.proto`, `Possible version incompatibility ... carb::ujitso::IFactory` | Isaac Sim start-up noise |
 | `[Optix] [DISKCACHE] Could not open database file: /var/tmp/OptixCache_<user>/...` | OptiX could not open its cache in `/var/tmp`. `tools/common.sh` now sets `OPTIX_CACHE_PATH` to `/scratch/$USER/farol-isaac/optix-cache`, pull the latest scripts |
 
-## Messages under investigation
+## Known start-up errors
 
-Seen on the first run on the cluster (L40S, Isaac Sim 6.2.0). The simulator kept running, but the causes are not understood yet:
+Seen on every start on the DSOR HPC (L40S, Isaac Sim 6.2.0). The simulation is correct afterwards (the ROS demo bag shows the vessel accelerating smoothly to its steady surge).
 
-- `PhysX error: PxRigidBody::getLinearVelocity() not allowed while simulation is running` (and `getAngularVelocity`, `Concurrent API write call ...`) about 10 s after start. The vessel bridge reads the rigid body velocities every step (`lib/ros_bridge.py`), so this is where to look first.
-- `LidarCore::updateParams() -- invalid parameters ... maxFireTime 99000000 is greater than patternFiringRateHz converted to nanoseconds 27777` for the Medusa's solid-state lidar. Probably the lidar prim's parameters in the vessel USD.
+- `PhysX error: PxRigidBody::getLinearVelocity() not allowed while simulation is running` (sometimes also `getAngularVelocity`), `Concurrent API write call ... during fetchResults`, `Leaving getLinearVelocity on thread ...`: 3 or 4 lines, **once at start-up, never again**. They only appear when a vessel is spawned (an empty world gives none). Turning off, one at a time, the camera and lidar ROS graphs, the IMU, the ROS bridge (its per-step reads and the whole bridge), the CLI's initial pose and velocity, Isaac-Water's per-step forces and its physics view, and the Medusa's thruster scripts did not remove them. So the trigger is the Medusa asset's own physics setup or Isaac Sim itself, not Farol code. Single-factor tests cannot rule out two independent sources. Treat as harmless unless the count grows during a run (`grep -c "PhysX error" farol-<jobid>.out`).
+- `LidarCore::updateParams() -- invalid parameters ... maxFireTime 99000000 is greater than patternFiringRateHz converted to nanoseconds 27777`: comes from the Medusa's solid-state lidar starting up (it disappears when the lidar ROS graph is off). The lidar prim references the **Isaac Sim 5.1** `Example_Solid_State.usda` from NVIDIA's asset server while the image runs 6.2, which is the likely cause.
