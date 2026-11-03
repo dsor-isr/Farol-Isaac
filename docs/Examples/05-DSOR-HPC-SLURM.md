@@ -45,14 +45,13 @@ Docker is not available on the cluster, but Apptainer is, and [`apptainer/farol-
 # on hpc01
 git clone --recurse-submodules git@github.com:dsor-isr/Farol-Isaac.git ~/Farol-Isaac
 cd ~/Farol-Isaac
-apptainer registry login --username '$oauthtoken' docker://nvcr.io    # once; password is an NGC API key
 sbatch --nodelist=hpc02 slurm/build-sif.sbatch                       # run it from the repo root
 tail -f farol-build-sif-hpc02-<jobid>.out
 ```
 
-The job builds on the node's `/scratch` (about four times the image size is needed while it runs), leaves `/scratch/$USER/farol-isaac/farol-isaac.sif` there, and publishes a copy to `/storage/anubis-nas/dsor/farol-isaac.sif`, which the run scripts copy to whichever node they land on. Use `NAS_SIF=` (empty) to skip publishing or another path to publish elsewhere (for example `/storage/shared` if the admins agree to host it for everyone). It follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch) and the [From a Dockerfile](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/09-apptainer.md#from-a-dockerfile) advice.
+The job builds on the node's `/scratch` (about four times the image size is needed while it runs), and 64 GB of memory: squashing the image into a SIF was killed by the out-of-memory killer with less (`mksquashfs` exit status 137), leaves `/scratch/$USER/farol-isaac/farol-isaac.sif` there, and publishes a copy to `/storage/anubis-nas/dsor/farol-isaac.sif`, which the run scripts copy to whichever node they land on. Use `NAS_SIF=` (empty) to skip publishing or another path to publish elsewhere (for example `/storage/shared` if the admins agree to host it for everyone). It follows the cluster's [`build-sif.sbatch`](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/examples/build-sif.sbatch) and the [From a Dockerfile](https://github.com/hpc-isr/hpc-docs/blob/main/docs/user-guide/09-apptainer.md#from-a-dockerfile) advice.
 
-> **Unverified.** The definition file has not been built yet. It needs the NGC login above to pull `nvcr.io/nvidia/isaac-sim`. If the pull is the obstacle, the cluster already keeps an Isaac Sim 6.1.0 image at `/storage/shared/containers/isaac-sim-6.1.0.sif`; you could change the `From:` of stage 2 to that with `Bootstrap: localimage`, but it was converted for a different Isaac Sim version and has not been tried. Keep `apptainer/farol-isaac.def` in step with `docker/Dockerfile`.
+> **Partly verified.** `apptainer pull docker://nvcr.io/nvidia/isaac-sim:6.2.0` works without a login on the cluster. The full definition file has not completed a build yet. Keep `apptainer/farol-isaac.def` in step with `docker/Dockerfile`.
 
 ### Other ways to get the image
 
