@@ -104,6 +104,17 @@ ros2 bag record -o medusa_run \
 
 Prefer `rgb/compressed` to `rgb` for bags: it is JPEG and much smaller.
 
+## Read surge from a bag
+
+Surge is the forward body velocity, `x` of `sim/body_velocity` (positive forward). On the HPC, after `slurm/farol-ros-demo.sbatch`:
+
+```bash
+srun --nodelist=<node> -t 0:10:00 slurm/ros2.sh python3 slurm/bag-surge.py ~/farol-bags/<jobid>/bag
+srun --nodelist=<node> -t 0:10:00 slurm/ros2.sh python3 slurm/bag-surge.py ~/farol-bags/<jobid>/bag --csv > surge.csv
+```
+
+The first prints a table every 2 s; the second writes every sample so you can plot it on your own computer. Live, in a running job: `slurm/ros2.sh ros2 topic echo /medusa_yellow0/sim/body_velocity --field x`.
+
 ## View the camera
 
 ```bash
