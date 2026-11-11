@@ -1,12 +1,36 @@
 #!/bin/bash
+#SBATCH --job-name=farol
+#SBATCH --account=dsor
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+#SBATCH --time=04:00:00
+#SBATCH --no-requeue
+#SBATCH --output=%x-%j.out
+#
 # Runs a scenario with the extensions baked into the SIF, streamed over WebRTC.
 #
-# Usage: tools/run.sh [-v] [farol launch options...] SCENARIO.json
+# Usage: tools/farol.sh [-v] [farol launch options...] SCENARIO.json
+#        sbatch [sbatch options...] tools/farol.sh [-v] [farol options...]
 #   -v  Show Isaac Sim / Kit logs (farol --verbose)
-source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+# Under sbatch, output (and the streaming address) goes to farol-<jobid>.out.
+
+# sbatch runs a copy of this script from Slurm's spool directory, so find
+# tools/ through the job's original command when it is not next to us.
+tools_dir="${FAROL_TOOLS_DIR:-$(dirname "${BASH_SOURCE[0]}")}"
+if [[ ! -f "$tools_dir/common.sh" && -n "${SLURM_JOB_ID:-}" ]]; then
+    tools_dir="$(dirname "$(scontrol show job "$SLURM_JOB_ID" -o | sed -n 's/.* Command=\([^ ]*\).*/\1/p')")"
+fi
+[[ -f "$tools_dir/common.sh" ]] || {
+    echo "ERROR: Cannot find tools/common.sh; set FAROL_TOOLS_DIR to the repo's tools folder." >&2
+    exit 1
+}
+FAROL_TOOLS_DIR="$(cd "$tools_dir" && pwd)"
+export FAROL_TOOLS_DIR
+source "$FAROL_TOOLS_DIR/common.sh"
 
 (($#)) || {
-    echo "Usage: $(basename "$0") [-v] [farol launch options...] SCENARIO.json" >&2
+    echo "Usage: farol.sh [-v] [farol launch options...] SCENARIO.json" >&2
     exit 1
 }
 

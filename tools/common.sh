@@ -1,16 +1,39 @@
-# Shared helpers for run.sh and run_dev.sh. Source it, do not execute it.
+# Shared helpers for farol.sh and run_dev.sh. Source it, do not execute it.
 #
 # Environment overrides:
-#   FAROL_SIF        SIF image to run (default: /scratch/$USER/farol-isaac/farol-isaac.sif)
-#   FAROL_PUBLIC_IP  Address advertised to the streaming client (default: 100.68.8.71)
+#   FAROL_SIF        SIF image to run (default: /scratch/$USER/farol-isaac/farol-isaac.sif).
+#                    Images outside /scratch are copied to this node's /scratch
+#                    first, once per node and again only when the source changes.
+#   FAROL_PUBLIC_IP  Address advertised to the streaming client (default: this
+#                    node's address inside a Slurm job, 100.68.8.71 otherwise)
+#   FAROL_TOOLS_DIR  This repo's tools/ folder (set by the entry scripts)
 
 set -Eeuo pipefail
 trap 'printf "ERROR at line %s: %s\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "${FAROL_TOOLS_DIR:-$(dirname "${BASH_SOURCE[0]}")}/.." && pwd)"
 SCRATCH_DIR="/scratch/$(id -un)/farol-isaac"
-SIF="${FAROL_SIF:-$SCRATCH_DIR/farol-isaac.sif}"
-PUBLIC_IP="${FAROL_PUBLIC_IP:-100.68.8.71}"
+SIF_SOURCE="${FAROL_SIF:-$SCRATCH_DIR/farol-isaac.sif}"
+SIF="$SIF_SOURCE"  # The image actually run; require_sif may point it at a staged copy.
+
+# Inside a Slurm job the simulator runs on whichever node was allocated, so
+# advertise that node's address. awk reads all its input (no early exit), so
+# the pipeline cannot fail with SIGPIPE.
+node_ip() {
+    local address
+    address=$(ip -4 route get 1.1.1.1 2>/dev/null |
+        awk '{for (i = 1; i < NF; i++) if ($i == "src") address = $(i + 1)} END {print address}') || true
+    [[ -n "$address" ]] || address=$(hostname -I | awk '{print $1}')
+    printf '%s\n' "$address"
+}
+
+if [[ -n "${FAROL_PUBLIC_IP:-}" ]]; then
+    PUBLIC_IP="$FAROL_PUBLIC_IP"
+elif [[ -n "${SLURM_JOB_ID:-}" ]]; then
+    PUBLIC_IP="$(node_ip)"
+else
+    PUBLIC_IP="100.68.8.71"
+fi
 DATA_DIR="$SCRATCH_DIR/data"
 PYCACHE_DIR="$SCRATCH_DIR/pycache"
 
@@ -25,7 +48,14 @@ compute_ports() {
     printf '\nUser: %s (UID %s)\n' "$(id -un)" "$user_uid"
     printf 'Server:      %s\n' "$PUBLIC_IP"
     printf 'Signal port: %s (TCP)\n' "$signal_port"
-    printf 'Stream port: %s (UDP)\n\n' "$stream_port"
+    printf 'Stream port: %s (UDP)\n' "$stream_port"
+    if [[ -n "${SLURM_JOB_ID:-}" ]]; then
+        printf 'Node:        %s (job %s)\n' "${SLURMD_NODENAME:-$(hostname -s)}" "$SLURM_JOB_ID"
+        printf 'Stop with:   scancel %s\n\n' "$SLURM_JOB_ID"
+    else
+        printf '\nNOTE: Not inside a Slurm job. On the HPC cluster GPUs are only visible\n'
+        printf 'inside a job: use sbatch (or srun/salloc) to run this script.\n\n'
+    fi
 }
 
 require_scratch() {
@@ -37,11 +67,53 @@ require_scratch() {
     mkdir -p "$SCRATCH_DIR" "$DATA_DIR" "$PYCACHE_DIR"
 }
 
+# Copy SIF_SOURCE to this node's /scratch (local NVMe, much faster to load
+# than the network storage) unless an identical copy is already there. A lock
+# keeps concurrent jobs on the same node from copying it twice. Jobs still
+# running an older copy keep it open, so replacing it is safe.
+stage_sif() {
+    local staged="$SCRATCH_DIR/farol-isaac.sif" lock_fd size available tmp
+
+    exec {lock_fd}>"$SCRATCH_DIR/sif.lock"
+    if ! flock -n "$lock_fd"; then
+        printf 'Waiting for another job to finish copying the SIF to this node...\n'
+        flock "$lock_fd"
+    fi
+
+    if [[ -f "$staged" && "$(stat -c '%s %Y' "$staged")" == "$(stat -c '%s %Y' "$SIF_SOURCE")" ]]; then
+        printf 'Using %s (copy of %s)\n' "$staged" "$SIF_SOURCE"
+    else
+        size=$(stat -c %s "$SIF_SOURCE")
+        available=$(df --output=avail -B1 "$SCRATCH_DIR" | tail -n 1)
+        if ((size > available)); then
+            printf 'ERROR: %s needs %s GiB on /scratch, only %s GiB free.\n' \
+                "$SIF_SOURCE" $((size >> 30)) $((available >> 30)) >&2
+            exit 1
+        fi
+
+        printf 'Copying %s (%s GiB) to %s.\n' "$SIF_SOURCE" $((size >> 30)) "$staged"
+        printf 'This happens once per node, and again only after the image is rebuilt...\n'
+        tmp=$(mktemp "$SCRATCH_DIR/.farol-isaac.sif.XXXXXX")
+        cp --preserve=timestamps "$SIF_SOURCE" "$tmp" || {
+            rm -f "$tmp"
+            exit 1
+        }
+        mv -f "$tmp" "$staged"
+    fi
+
+    exec {lock_fd}>&-
+    SIF="$staged"
+}
+
 require_sif() {
-    [[ -r "$SIF" ]] || {
-        echo "ERROR: Cannot read $SIF (build it with tools/build_sif.sh)." >&2
+    [[ -r "$SIF_SOURCE" ]] || {
+        echo "ERROR: Cannot read $SIF_SOURCE (build it with tools/build_sif.sh, or set FAROL_SIF)." >&2
         exit 1
     }
+    case "$(realpath "$SIF_SOURCE")" in
+        /scratch/*) SIF="$SIF_SOURCE" ;;
+        *) stage_sif ;;
+    esac
     # The fast importer cache never rescans paths it already knows, so a cache
     # from an older SIF can keep broken entries. Drop it after every rebuild.
     find "$DATA_DIR/cache/Kit" -name 'fast_importer.pickle*' ! -newer "$SIF" -delete 2>/dev/null || true
@@ -77,7 +149,9 @@ prepare_state_binds() {
 # next to the other driver libraries, which --nv puts on LD_LIBRARY_PATH.
 prepare_ngx_bind() {
     local ngx_lib
-    ngx_lib=$(ldconfig -p | awk '/libnvidia-ngx\.so\.1 .*x86-64/ {print $NF; exit}')
+    # awk must read all of ldconfig's output: exiting early can kill ldconfig
+    # with SIGPIPE, which pipefail turns into a failed launch.
+    ngx_lib=$(ldconfig -p | awk '/libnvidia-ngx\.so\.1 .*x86-64/ && !found {print $NF; found = 1}')
     if [[ -n "$ngx_lib" ]]; then
         binds+=(--bind "$(readlink -f "$ngx_lib"):/.singularity.d/libs/libnvidia-ngx.so.1:ro")
     else

@@ -16,16 +16,34 @@ Development with the simulator is done from a containerized environment using ap
 
 ## First time setup
 
-To run the simulator you will need an apptainer image. For now you will need to build this image yourself, refer to the [building an image](../Development/01-Building-An-Image.md) section for instructions on how to build the image.
+To run the simulator you will need an apptainer image (a `.sif` file).
 
-You should have a file with the extension `.sif` in your working directory. This is the apptainer image that you will use to run the simulator.
+By default the scripts in `tools/` run `/scratch/$USER/farol-isaac/farol-isaac.sif`. To use a different image, set `FAROL_SIF`. An image outside `/scratch` (for example on network storage) is copied to `/scratch/$USER/farol-isaac/` automatically the first time a job runs on a node, and again whenever the image changes:
 
-After these steps you should be able to run the simulator cli from the container, to more easily launch from *outside* the container you can use the `farol.sh` script in the tools directory. This script will launch farol for you with the arguments provided.
+```bash
+FAROL_SIF=/path/to/other.sif sbatch tools/farol.sh --help
+```
 
-To test if the finished setup is working, you can run the following command:
+If you do not have an image yet, refer to the [building an image](../Development/01-Building-An-Image.md) section for instructions on how to build it.
+
+To launch farol from *outside* the container you can use the `farol.sh` script in the tools directory. This script will launch farol for you with the arguments provided.
+
+### On the HPC cluster (Slurm)
+
+GPUs on the cluster are only available inside Slurm jobs, so submit the scripts in `tools/` with `sbatch`. Anything after the script name is passed to it:
+
+```bash
+sbatch tools/farol.sh --help
+```
+
+The job's output goes to `farol-<jobid>.out` in the directory you submitted from. Follow it with `tail -f farol-<jobid>.out`, and check the job with `squeue -u $USER`. If you see the help message for the farol cli in that file, your setup is working correctly.
+
+By default the jobs request 1 GPU, 16 CPUs, 64 GB of memory and 4 hours under the `dsor` account. Override any of these on the command line, for example `sbatch -t 8:00:00 --nodelist=hpc-dsor tools/farol.sh ...`. See the [cluster's Slurm guide](https://hpc-isr.github.io/hpc-docs/user-guide/04-slurm-basics.html) for details.
+
+### Outside Slurm
+
+On a machine without Slurm (or inside an `salloc`/`srun` allocation), run the scripts directly:
 
 ```bash
 ./tools/farol.sh --help
 ```
-
-if you see the help message for the farol cli, then your setup is working correctly.

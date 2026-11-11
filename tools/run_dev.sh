@@ -1,11 +1,35 @@
 #!/bin/bash
+#SBATCH --job-name=farol-dev
+#SBATCH --account=dsor
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=16
+#SBATCH --mem=64G
+#SBATCH --time=04:00:00
+#SBATCH --no-requeue
+#SBATCH --output=%x-%j.out
+#
 # Runs the Isaac Sim editor, streamed over WebRTC, with this repo's modules/
 # mounted over the ones baked into the SIF. dev_startup.py registers the
 # modules' extensions (Extension Manager: THIRD PARTY tab) and enables them.
 # Extension Python edits on the host are hot-reloaded by Kit; no rebuild needed.
 #
 # Usage: tools/run_dev.sh [kit args...]
-source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+#        sbatch [sbatch options...] tools/run_dev.sh [kit args...]
+# Under sbatch, output (and the streaming address) goes to farol-dev-<jobid>.out.
+
+# sbatch runs a copy of this script from Slurm's spool directory, so find
+# tools/ through the job's original command when it is not next to us.
+tools_dir="${FAROL_TOOLS_DIR:-$(dirname "${BASH_SOURCE[0]}")}"
+if [[ ! -f "$tools_dir/common.sh" && -n "${SLURM_JOB_ID:-}" ]]; then
+    tools_dir="$(dirname "$(scontrol show job "$SLURM_JOB_ID" -o | sed -n 's/.* Command=\([^ ]*\).*/\1/p')")"
+fi
+[[ -f "$tools_dir/common.sh" ]] || {
+    echo "ERROR: Cannot find tools/common.sh; set FAROL_TOOLS_DIR to the repo's tools folder." >&2
+    exit 1
+}
+FAROL_TOOLS_DIR="$(cd "$tools_dir" && pwd)"
+export FAROL_TOOLS_DIR
+source "$FAROL_TOOLS_DIR/common.sh"
 
 prepare_launch
 binds+=(
