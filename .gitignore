@@ -1,3 +1,5 @@
 # Shader caches Isaac Sim writes to the directory tools/farol.sh is run from
 nv_shadercache/
 shadercache/
+*.etli
+*.out

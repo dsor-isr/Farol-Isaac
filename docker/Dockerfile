@@ -43,7 +43,9 @@ COPY --from=ros_overlay --chown=isaac-sim:isaac-sim /ws/install ${FAROL_ROOT}/ro
 # Install the CLI into Isaac Sim's own Python. --no-deps skips the isaacsim,
 # usd-core and numpy wheels from pyproject.toml: the base image already ships
 # Isaac Sim, pxr and numpy, and usd-core would shadow Kit's pxr.
+# pyproj is dsor.isaac_sensors' GNSS geodesy (installed here: the image is read-only at runtime).
 RUN ${ISAAC_SIM_ROOT}/python.sh -m pip install --no-cache-dir "click>=8.1" \
+    -r ${FAROL_ROOT}/modules/isaac-sensors/requirements.txt \
  && ${ISAAC_SIM_ROOT}/python.sh -m pip install --no-cache-dir --no-deps -e ${FAROL_ROOT}/modules/farol-isaac-cli
 
 # Gather every extension into one folder, passed to Kit by bin/farol. It lives

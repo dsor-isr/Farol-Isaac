@@ -14,3 +14,6 @@
 	path = modules/farol2
 	url = git@github.com:dsor-isr/farol2.git
 	branch = dev
+[submodule "modules/isaac-sensors"]
+	path = modules/isaac-sensors
+	url = git@github.com:dsor-isr/Isaac-Sensors.git
