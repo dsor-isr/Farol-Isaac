@@ -17,3 +17,6 @@
 [submodule "modules/isaac-sensors"]
 	path = modules/isaac-sensors
 	url = git@github.com:dsor-isr/Isaac-Sensors.git
+[submodule "modules/isaac-actuators"]
+	path = modules/isaac-actuators
+	url = git@github.com:dsor-isr/Isaac-Actuators.git
