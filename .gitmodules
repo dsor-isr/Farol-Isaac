@@ -20,3 +20,6 @@
 [submodule "modules/isaac-actuators"]
 	path = modules/isaac-actuators
 	url = git@github.com:dsor-isr/Isaac-Actuators.git
+[submodule "modules/isaac-vessel-bluerov"]
+	path = modules/isaac-vessel-bluerov
+	url = git@github.com:dsor-isr/Isaac-Vessel-Bluerov.git

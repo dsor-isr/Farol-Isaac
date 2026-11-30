@@ -1,0 +1,9 @@
+{
+        "world": "dsor.worlds.sample.contained_calm",
+        "vehicles": [
+                {
+                        "vessel": "dsor.vessels.bluerov",
+                        "position": [0, 0, -1]
+                }
+        ]
+}
