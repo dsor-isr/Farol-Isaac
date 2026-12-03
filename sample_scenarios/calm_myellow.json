@@ -2,7 +2,7 @@
         "world": "dsor.worlds.sample.contained_calm",
         "vehicles": [
                 {
-                        "vessel": "dsor.vessels.medusa_vector"
+                        "vessel": "dsor.vessels.myellow"
                 }
         ]
 }

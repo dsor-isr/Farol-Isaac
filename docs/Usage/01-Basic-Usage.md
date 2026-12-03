@@ -20,7 +20,7 @@ Scenarios are defined in a json file, here is an example of a scenario definitio
         "world": "dsor.worlds.sample.contained_calm",
         "vehicles": [
                 {
-                        "vessel": "dsor.vessels.medusa_yellow"
+                        "vessel": "dsor.vessels.myellow"
                 }
         ]
 }
