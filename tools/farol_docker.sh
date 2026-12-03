@@ -87,13 +87,7 @@ umask 077
 mkdir -p "$data_dir"/{home,kit,pycache,work}
 data_dir="$(cd "$data_dir" && pwd)"
 
-# The fast importer cache never rescans paths it already knows (see common.sh),
-# so drop it whenever the image or the module source changes.
-importer_key="$image_created dev=$dev"
-if [[ "$(cat "$data_dir/importer_key" 2>/dev/null || true)" != "$importer_key" ]]; then
-    find "$data_dir/kit/cache" -name 'fast_importer.pickle*' -delete 2>/dev/null || true
-    printf '%s\n' "$importer_key" >"$data_dir/importer_key"
-fi
+# The CLI validates/invalidates the importer cache under its process lock.
 
 # The caller's UID/GID: files under $data_dir stay theirs, and Fast DDS shared
 # memory (--ipc host) is readable by ROS nodes they run on the host.
@@ -113,6 +107,7 @@ docker_args=(
     --env NVIDIA_DRIVER_CAPABILITIES=all
     --env OMNICLIENT_HUB_MODE=disabled
     --env FAROL_DATA_DIR=/farol-data/kit
+    --env "FAROL_IMPORTER_KEY=$image_created dev=$dev"
     --env PYTHONPYCACHEPREFIX=/farol-data/pycache
 )
 if [[ -t 0 && -t 1 ]]; then
