@@ -1,9 +1,10 @@
 {
         "world": "dsor.worlds.lisbon.expo",
+        "waves_enabled": false,
         "vehicles": [
                 {
                         "vessel": "dsor.vessels.bluerov",
-                        "position": [0, 0, -1]
+                        "position": [0, 0, 0]
                 }
         ]
 }

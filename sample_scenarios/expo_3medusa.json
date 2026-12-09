@@ -1,0 +1,18 @@
+{
+  "world": "dsor.worlds.lisbon.expo",
+  "waves_enabled": false,
+  "vehicles": [
+    {
+      "vessel": "dsor.vessels.myellow",
+      "position": [0, 0, 0]
+    },
+    {
+      "vessel": "dsor.vessels.myellow",
+      "position": [3, 0, 0]
+    },
+    {
+      "vessel": "dsor.vessels.myellow",
+      "position": [-3, 0, 0]
+    }
+  ]
+}
