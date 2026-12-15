@@ -3,3 +3,6 @@ nv_shadercache/
 shadercache/
 *.etli
 *.out
+
+# Local editor settings and indexing databases
+.vscode/

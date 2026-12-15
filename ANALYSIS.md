@@ -96,7 +96,7 @@ No dependency audit tool was run (no lockfile exists).
 **B5 — Bridge publishes only part of the `auv_sim` interface**
 - **Severity**: High · **Confidence**: Confirmed
 - **Location**: `CLI/lib/ros_bridge.py:1-17` (claims the vessel "can replace it in the farol2 stack"), `CLI/lib/ros_bridge.py:171-187`; compare `F2/farol2_sim/src/auv_sim.cpp:272-283`
-- **What's wrong**: `auv_sim` also publishes `measurement/gnss` (`NavSatFix`), `measurement/velocity_over_ground` / `velocity_through_water` (DVL), and `measurement/depth`. The Isaac bridge publishes IMU and thruster RPM only. The vessel USD does contain DVL beam prims and GPS/pressure links, but nothing reads them.
+- **What's wrong**: `auv_sim` also publishes `sensor/gnss` (`NavSatFix`), `sensor/velocity_over_ground` / `velocity_through_water` (DVL), and `sensor/depth`. The Isaac bridge publishes IMU and thruster RPM only. The vessel USD does contain DVL beam prims and GPS/pressure links, but nothing reads them.
 - **Impact**: farol2's navigation filter gets no position, velocity or depth from Isaac, so closed-loop control cannot work without extra nodes fed from `sim/*` ground truth.
 - **Suggested fix**: publish the missing measurements from ground truth first (as `auv_sim` does, `auv_sim.cpp:385-460`), then replace with sensor models.
 
@@ -536,8 +536,8 @@ flowchart LR
   BR -- "thruster:rpmCmd" --> THR
   THR -- "physxForce:force" --> HYD
   CLK -- "/clock · Clock · depth 10" --> farol2
-  BR -- "/NS/measurement/imu · Imu · depth 10" --> NAV
-  BR -- "/NS/measurement/thruster_rpm · ThrusterRPM" --> NAV
+  BR -- "/NS/sensor/imu · Imu · depth 10" --> NAV
+  BR -- "/NS/sensor/thruster_rpm · ThrusterRPM" --> NAV
   BR -- "/NS/sim/* ×6 · Vector3 (deg for angles)" --> X1["ground-truth consumers"]
   BR -- "/tf · world→NS/base_link · depth 100" --> X2["tf2"]
   OG -- "/NS/sensors/Camera/rgb, camera_info<br/>⚠ stamps at 2× /clock, frame_id 'Camera'" --> X3["perception"]
@@ -550,8 +550,8 @@ flowchart LR
 | --- | --- | --- | --- |
 | `/clock` | `rosgraph_msgs/Clock` | reliable, volatile, depth 10 | ⚠ conflicts with farol2 `sim_clock` if both run |
 | `/<ns>/allocation/rpm_command` | `farol2_interfaces/ThrusterRPM` | (subscriber) reliable, depth 1 | ⚠ B1, B4 |
-| `/<ns>/measurement/imu` | `sensor_msgs/Imu` | reliable, depth 10 | covariances left at 0 |
-| `/<ns>/measurement/thruster_rpm` | `ThrusterRPM` | reliable, depth 10 | |
+| `/<ns>/sensor/imu` | `sensor_msgs/Imu` | reliable, depth 10 | covariances left at 0 |
+| `/<ns>/sensor/thruster_rpm` | `ThrusterRPM` | reliable, depth 10 | |
 | `/<ns>/sim/{position,body_velocity,orientation,orientation_rate,body_acceleration,angular_acceleration}` | `geometry_msgs/Vector3` | reliable, depth 10 | unstamped by design (mirrors `auv_sim`) |
 | `/tf` | `tf2_msgs/TFMessage` | reliable, volatile, depth 100 | one edge per vessel; ⚠ no sensor frames |
 | `/<ns>/sensors/<Cam>/rgb`, `camera_info` | `Image`, `CameraInfo` | reliable, volatile | ⚠ B2, B10; large reliable messages can stall on lossy links |
