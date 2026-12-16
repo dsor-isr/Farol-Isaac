@@ -64,7 +64,7 @@ Step flow (`lib/runtime.py:117-128`): `World.step(render=True)` → Kit update r
 ## Node graph summary
 Namespace `<ns>` = last component of the vessel extension name + index, e.g. `/medusa_yellow0` (`lib/scenario.py:64-67`).
 - `/farol_isaac_clock` → `/clock` (`rosgraph_msgs/Clock`)
-- `/<ns>/isaac_sim`: sub `allocation/rpm_command` (`farol2_interfaces/ThrusterRPM`); pub `measurement/imu` (`sensor_msgs/Imu`), `measurement/thruster_rpm` (`ThrusterRPM`), `sim/{position,body_velocity,orientation,orientation_rate,body_acceleration,angular_acceleration}` (`geometry_msgs/Vector3`), `/tf`
+- `/<ns>/isaac_sim`: sub `allocation/rpm_command` (`farol2_interfaces/ThrusterRPM`); pub `sensor/imu` (`sensor_msgs/Imu`), `sensor/thruster_rpm` (`ThrusterRPM`), `sim/{position,body_velocity,orientation,orientation_rate,body_acceleration,angular_acceleration}` (`geometry_msgs/Vector3`), `/tf`
 - OmniGraph helpers: `sensors/<Cam>/rgb` (`Image`), `sensors/<Cam>/camera_info`, `sensors/<Lidar>/point_cloud` (`PointCloud2`)
 - `/<ns>/camera_compressed_publisher` → `sensors/<Cam>/rgb/compressed` (`CompressedImage`, only while subscribed)
 - No services, actions, parameters, lifecycle or composable nodes. One publish per sim step (60 Hz sim time).
